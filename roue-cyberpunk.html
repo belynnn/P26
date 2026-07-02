@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROUE.EXE — Roue de la chance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-void: #050611;
+    --bg-panel: #0c1024;
+    --bg-panel-2: #10142c;
+    --line: #232a4d;
+    --cyan: #00f0ff;
+    --magenta: #ff2bd6;
+    --yellow: #eaff00;
+    --purple: #9b4dff;
+    --text-main: #dfe6ff;
+    --text-dim: #7d8ab0;
+    --accent-cycle: var(--cyan), var(--magenta), var(--yellow), var(--purple);
+  }
+
+  *{ box-sizing: border-box; }
+
+  html,body{
+    margin:0; padding:0; min-height:100%;
+    background: var(--bg-void);
+    color: var(--text-main);
+    font-family:'Rajdhani', sans-serif;
+    overflow-x:hidden;
+  }
+
+  body{
+    background-image:
+      linear-gradient(rgba(0,240,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,240,255,0.05) 1px, transparent 1px),
+      radial-gradient(ellipse at 50% -10%, rgba(155,77,255,0.25), transparent 60%),
+      radial-gradient(ellipse at 100% 110%, rgba(255,43,214,0.15), transparent 55%);
+    background-size: 42px 42px, 42px 42px, auto, auto;
+    min-height:100vh;
+  }
+
+  .scanlines{
+    pointer-events:none;
+    position:fixed; inset:0;
+    background: repeating-linear-gradient(
+      to bottom, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px,
+      transparent 2px, transparent 4px
+    );
+    mix-blend-mode: overlay;
+    z-index: 50;
+  }
+
+  .wrap{
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+
+  header{
+    text-align:center;
+    margin-bottom: 34px;
+  }
+
+  .eyebrow{
+    font-family:'Orbitron', sans-serif;
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: var(--text-dim);
+    margin: 0 0 10px;
+  }
+
+  h1{
+    font-family:'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: clamp(28px, 5vw, 46px);
+    margin: 0;
+    letter-spacing: 3px;
+    color: #fff;
+    text-shadow:
+      0 0 6px var(--cyan),
+      0 0 22px rgba(0,240,255,0.6),
+      0 0 46px rgba(155,77,255,0.35);
+    animation: flicker 6s infinite;
+  }
+
+  h1 span{ color: var(--magenta); text-shadow: 0 0 6px var(--magenta), 0 0 24px rgba(255,43,214,0.7); }
+
+  @keyframes flicker{
+    0%, 3%, 6%, 100% { opacity:1; }
+    4%{ opacity:0.75; }
+    5%{ opacity:0.95; }
+  }
+
+  .subtitle{
+    margin-top: 10px;
+    color: var(--text-dim);
+    font-size: 15px;
+    letter-spacing: 1px;
+  }
+
+  .layout{
+    display:grid;
+    grid-template-columns: minmax(320px, 520px) minmax(300px, 1fr);
+    gap: 30px;
+    align-items:start;
+  }
+
+  @media (max-width: 900px){
+    .layout{ grid-template-columns: 1fr; }
+  }
+
+  /* ---------- WHEEL PANEL ---------- */
+  .wheel-panel{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap: 20px;
+  }
+
+  .wheel-stage{
+    position:relative;
+    width: min(100%, 460px);
+    aspect-ratio: 1/1;
+  }
+
+  .pointer{
+    position:absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 46px;
+    height: 54px;
+    z-index: 10;
+    filter: drop-shadow(0 0 8px var(--magenta)) drop-shadow(0 0 16px rgba(255,43,214,0.7));
+  }
+
+  .wheel-ring{
+    position:absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, rgba(0,240,255,0.5), rgba(155,77,255,0.5), rgba(255,43,214,0.5), rgba(234,255,0,0.5), rgba(0,240,255,0.5));
+    filter: blur(18px);
+    opacity: 0.55;
+    z-index: 0;
+    animation: ringspin 8s linear infinite;
+  }
+
+  @keyframes ringspin{ to{ transform: rotate(360deg); } }
+
+  #wheelSvg{
+    position:relative;
+    z-index: 2;
+    width:100%;
+    height:100%;
+    display:block;
+    filter: drop-shadow(0 0 24px rgba(0,240,255,0.15));
+    transition: transform 4.2s cubic-bezier(.15,.85,.1,1);
+  }
+
+  #wheelGroup{ cursor: default; }
+
+  .hub{
+    cursor:pointer;
+  }
+  .hub:hover .hub-core{ filter: brightness(1.3); }
+  .hub text{
+    font-family:'Orbitron', sans-serif;
+    font-weight:700;
+    fill:#fff;
+    text-shadow: 0 0 6px var(--cyan);
+  }
+
+  .spin-btn{
+    font-family:'Orbitron', sans-serif;
+    letter-spacing: 3px;
+    font-size: 14px;
+    font-weight:700;
+    color: var(--bg-void);
+    background: linear-gradient(135deg, var(--cyan), var(--purple));
+    border: none;
+    padding: 14px 34px;
+    border-radius: 6px;
+    cursor:pointer;
+    box-shadow: 0 0 18px rgba(0,240,255,0.5), 0 0 40px rgba(155,77,255,0.3);
+    transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+  }
+  .spin-btn:hover:not(:disabled){ transform: translateY(-2px); box-shadow: 0 0 26px rgba(0,240,255,0.75), 0 0 60px rgba(155,77,255,0.5); }
+  .spin-btn:active:not(:disabled){ transform: translateY(0); }
+  .spin-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  /* ---------- TERMINAL RESULT ---------- */
+  .terminal{
+    background: linear-gradient(180deg, var(--bg-panel), var(--bg-panel-2));
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px;
+    position:relative;
+    box-shadow: inset 0 0 30px rgba(0,240,255,0.04);
+  }
+  .terminal::before{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), var(--magenta), transparent);
+    opacity:0.7;
+  }
+  .terminal-head{
+    font-family:'Orbitron', sans-serif;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    display:flex;
+    justify-content:space-between;
+    margin-bottom: 10px;
+  }
+  .terminal-body{
+    min-height: 46px;
+    font-size: 22px;
+    font-weight:700;
+    letter-spacing: 1px;
+    color: var(--yellow);
+    text-shadow: 0 0 10px rgba(234,255,0,0.5);
+    word-break: break-word;
+  }
+  .terminal-body .caret{
+    display:inline-block;
+    width:10px; height:20px;
+    background: var(--cyan);
+    margin-left:4px;
+    vertical-align: -3px;
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  .log{
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
+    font-size: 13px;
+    color: var(--text-dim);
+    max-height: 110px;
+    overflow-y:auto;
+  }
+  .log div{ margin-bottom: 4px; }
+  .log span{ color: var(--cyan); }
+
+  /* ---------- CHOICES PANEL ---------- */
+  .panel{
+    background: linear-gradient(180deg, var(--bg-panel), var(--bg-panel-2));
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 20px;
+    margin-top: 20px;
+  }
+
+  .panel h2{
+    font-family:'Orbitron', sans-serif;
+    font-size: 14px;
+    letter-spacing: 3px;
+    margin: 0 0 14px;
+    color: var(--text-main);
+    display:flex;
+    align-items:center;
+    gap: 10px;
+  }
+  .panel h2::before{
+    content:"";
+    width: 8px; height:8px;
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+    display:inline-block;
+  }
+
+  .reset-link{
+    margin-left: auto;
+    background:none;
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    font-family:'Orbitron', sans-serif;
+    font-size: 9px;
+    letter-spacing: 1px;
+    padding: 5px 9px;
+    border-radius: 4px;
+    cursor:pointer;
+    transition: color .15s ease, border-color .15s ease;
+  }
+  .reset-link:hover{
+    color: var(--magenta);
+    border-color: var(--magenta);
+  }
+
+  .add-row{
+    display:flex;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .add-row input{
+    flex:1;
+    background: #070a18;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--text-main);
+    padding: 12px 14px;
+    font-family:'Rajdhani', sans-serif;
+    font-size: 16px;
+    outline:none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .add-row input::placeholder{ color: #4a5580; }
+  .add-row input:focus{ border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,240,255,0.12); }
+
+  .add-row button{
+    font-family:'Orbitron', sans-serif;
+    font-size: 13px;
+    letter-spacing:1px;
+    font-weight:700;
+    color: var(--bg-void);
+    background: var(--cyan);
+    border:none;
+    border-radius: 6px;
+    padding: 0 18px;
+    cursor:pointer;
+    transition: filter .15s ease;
+  }
+  .add-row button:hover{ filter: brightness(1.15); }
+
+  .choice-list{
+    list-style:none;
+    margin:0; padding:0;
+    display:flex;
+    flex-direction:column;
+    gap: 8px;
+    max-height: 360px;
+    overflow-y:auto;
+    padding-right: 4px;
+  }
+  .choice-list::-webkit-scrollbar{ width:6px; }
+  .choice-list::-webkit-scrollbar-thumb{ background: var(--line); border-radius: 3px; }
+
+  .choice-item{
+    display:flex;
+    align-items:center;
+    gap: 10px;
+    background: #070a18;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--seg-color, var(--cyan));
+    border-radius: 6px;
+    padding: 9px 10px 9px 12px;
+    font-size: 15px;
+    animation: slideIn .2s ease;
+  }
+  @keyframes slideIn{ from{ opacity:0; transform: translateX(-6px);} to{ opacity:1; transform:none; } }
+
+  .choice-item .swatch{
+    width:10px; height:10px;
+    border-radius:50%;
+    background: var(--seg-color, var(--cyan));
+    box-shadow: 0 0 6px var(--seg-color, var(--cyan));
+    flex-shrink:0;
+  }
+
+  .choice-item span.label{
+    flex:1;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+
+  .choice-item button{
+    background:none;
+    border: 1px solid var(--line);
+    color: var(--text-dim);
+    width: 26px; height:26px;
+    border-radius: 4px;
+    cursor:pointer;
+    line-height:1;
+    font-size: 15px;
+    transition: color .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .choice-item button:hover{
+    color: var(--magenta);
+    border-color: var(--magenta);
+    background: rgba(255,43,214,0.08);
+  }
+
+  .empty-note{
+    color: var(--text-dim);
+    font-size: 14px;
+    text-align:center;
+    padding: 20px 0;
+  }
+
+  .count-badge{
+    font-family:'Orbitron', sans-serif;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing:1px;
+  }
+
+  footer{
+    text-align: center;
+  }
+  footer a:visited{
+    color: #b9faff;
+  }
+</style>
+</head>
+<body>
+
+<div class="scanlines"></div>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">ROUE.EXE</p>
+    <h1>PWNZ <span>2026</span></h1>
+    <p class="subtitle">MODULE DE DÉCISION ALÉATOIRE</p>
+  </header>
+
+  <div class="layout">
+    <div class="wheel-panel">
+      <div class="wheel-stage">
+        <div class="wheel-ring"></div>
+        <svg class="pointer" viewBox="0 0 46 54">
+          <polygon points="23,54 3,10 43,10" fill="url(#ptrGrad)" stroke="#fff" stroke-width="1"/>
+          <defs>
+            <linearGradient id="ptrGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ff2bd6"/>
+              <stop offset="100%" stop-color="#00f0ff"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <svg id="wheelSvg" viewBox="0 0 400 400">
+          <defs>
+            <filter id="neonGlow" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="2.4" result="blur"/>
+              <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+            <radialGradient id="hubGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#1c2350"/>
+              <stop offset="100%" stop-color="#070a18"/>
+            </radialGradient>
+          </defs>
+          <g id="wheelGroup"></g>
+          <g class="hub" id="hubBtn">
+            <circle class="hub-core" cx="200" cy="200" r="34" fill="url(#hubGrad)" stroke="#00f0ff" stroke-width="2" filter="url(#neonGlow)"/>
+            <text x="200" y="205" text-anchor="middle" font-size="14">GO</text>
+          </g>
+        </svg>
+      </div>
+      <button class="spin-btn" id="spinBtn">LANCER LA ROUE</button>
+    </div>
+
+    <div>
+      <div class="terminal">
+        <div class="terminal-head"><span>SORTIE_SYSTÈME</span><span id="terminalStatus">EN ATTENTE</span></div>
+        <div class="terminal-body" id="resultText">-- <span class="caret"></span></div>
+        <div class="log" id="logList"></div>
+      </div>
+
+      <div class="panel">
+        <h2>GÉRER LES CHOIX <span class="count-badge" id="countBadge">(0)</span><button id="resetBtn" class="reset-link" title="Effacer tous les choix sauvegardés">RÉINITIALISER</button></h2>
+        <div class="add-row">
+          <input type="text" id="choiceInput" placeholder="Ajouter un choix..." maxlength="40">
+          <button id="addBtn">AJOUTER</button>
+        </div>
+        <ul class="choice-list" id="choiceList"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <p>PWNZ - 2026</p><p>by <a href="https://www.instagram.com/__belynn/">Belynn__</a></p>
+</footer>
+
+<script>
+(function(){
+  const NS = "http://www.w3.org/2000/svg";
+  const cx = 200, cy = 200, R = 190;
+  const palette = ['#00f0ff', '#ff2bd6', '#eaff00', '#9b4dff', '#00ff9d', '#ff7a00'];
+
+  const STORAGE_KEY = "roue-exe-choices";
+  const defaultChoices = ["Pizza", "Sushi", "Soirée jeux vidéo", "Cuisine maison", "Sortie ciné", "Livraison thaï"];
+
+  function loadChoices(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        if(Array.isArray(parsed)) return parsed;
+      }
+    }catch(e){ /* localStorage indisponible ou corrompu, on repart de zéro */ }
+    return defaultChoices.slice();
+  }
+
+  function saveChoices(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(choices));
+    }catch(e){ /* stockage plein ou bloqué, tirage encore possible sans sauvegarde */ }
+  }
+
+  let choices = loadChoices();
+  let currentRotation = 0;
+  let spinning = false;
+
+  const wheelGroup = document.getElementById('wheelGroup');
+  const wheelSvg = document.getElementById('wheelSvg');
+  const choiceList = document.getElementById('choiceList');
+  const choiceInput = document.getElementById('choiceInput');
+  const addBtn = document.getElementById('addBtn');
+  const spinBtn = document.getElementById('spinBtn');
+  const hubBtn = document.getElementById('hubBtn');
+  const resultText = document.getElementById('resultText');
+  const terminalStatus = document.getElementById('terminalStatus');
+  const logList = document.getElementById('logList');
+  const countBadge = document.getElementById('countBadge');
+
+  function polar(angleDeg, radius){
+    const rad = angleDeg * Math.PI / 180;
+    return { x: cx + radius * Math.sin(rad), y: cy - radius * Math.cos(rad) };
+  }
+
+  function buildWheel(){
+    wheelGroup.innerHTML = "";
+    const n = choices.length;
+
+    if(n === 0){
+      const c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", R);
+      c.setAttribute("fill", "#0c1024");
+      c.setAttribute("stroke", "#232a4d");
+      wheelGroup.appendChild(c);
+      countBadge.textContent = "(0)";
+      return;
+    }
+
+    const seg = 360 / n;
+    const fontSize = Math.max(9, Math.min(15, 15 - (n - 6) * 0.5));
+
+    choices.forEach((label, i) => {
+      const startA = i * seg;
+      const endA = (i + 1) * seg;
+      const color = palette[i % palette.length];
+      const baseFill = i % 2 === 0 ? "#0c1024" : "#131933";
+
+      const p1 = polar(startA, R);
+      const p2 = polar(endA, R);
+      const largeArc = seg > 180 ? 1 : 0;
+
+      const path = document.createElementNS(NS, "path");
+      const d = `M ${cx} ${cy} L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${R} ${R} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} Z`;
+      path.setAttribute("d", d);
+      path.setAttribute("fill", baseFill);
+      path.setAttribute("stroke", color);
+      path.setAttribute("stroke-width", "1.5");
+      path.setAttribute("opacity", "0.97");
+      wheelGroup.appendChild(path);
+
+      const centerA = startA + seg / 2;
+      const textGroup = document.createElementNS(NS, "g");
+      textGroup.setAttribute("transform", `rotate(${(centerA - 90).toFixed(3)} ${cx} ${cy})`);
+
+      const text = document.createElementNS(NS, "text");
+      const labelRadius = R - 16;
+      text.setAttribute("x", cx + labelRadius);
+      text.setAttribute("y", cy);
+      text.setAttribute("text-anchor", "end");
+      text.setAttribute("dominant-baseline", "middle");
+      text.setAttribute("font-size", fontSize);
+      text.setAttribute("font-family", "'Orbitron', sans-serif");
+      text.setAttribute("font-weight", "600");
+      text.setAttribute("fill", "#f2f5ff");
+      text.setAttribute("filter", "url(#neonGlow)");
+      text.style.filter = `drop-shadow(0 0 3px ${color})`;
+
+      let display = label;
+      const maxChars = n > 14 ? 10 : n > 8 ? 14 : 20;
+      if(display.length > maxChars) display = display.slice(0, maxChars - 1) + "…";
+      text.textContent = display;
+
+      const titleEl = document.createElementNS(NS, "title");
+      titleEl.textContent = label;
+      text.appendChild(titleEl);
+
+      textGroup.appendChild(text);
+      wheelGroup.appendChild(textGroup);
+    });
+
+    countBadge.textContent = `(${n})`;
+  }
+
+  function renderChoiceList(){
+    choiceList.innerHTML = "";
+    if(choices.length === 0){
+      const empty = document.createElement("div");
+      empty.className = "empty-note";
+      empty.textContent = "Aucun choix pour l'instant. Ajoute-en pour démarrer.";
+      choiceList.appendChild(empty);
+      return;
+    }
+    choices.forEach((label, i) => {
+      const li = document.createElement("li");
+      li.className = "choice-item";
+      li.style.setProperty("--seg-color", palette[i % palette.length]);
+
+      const swatch = document.createElement("span");
+      swatch.className = "swatch";
+
+      const span = document.createElement("span");
+      span.className = "label";
+      span.textContent = label;
+      span.title = label;
+
+      const del = document.createElement("button");
+      del.textContent = "✕";
+      del.setAttribute("aria-label", "Supprimer " + label);
+      del.onclick = () => {
+        choices.splice(i, 1);
+        saveChoices();
+        renderChoiceList();
+        buildWheel();
+      };
+
+      li.appendChild(swatch);
+      li.appendChild(span);
+      li.appendChild(del);
+      choiceList.appendChild(li);
+    });
+  }
+
+  function addChoice(){
+    const val = choiceInput.value.trim();
+    if(!val) return;
+    choices.push(val);
+    choiceInput.value = "";
+    saveChoices();
+    renderChoiceList();
+    buildWheel();
+    choiceInput.focus();
+  }
+
+  addBtn.addEventListener('click', addChoice);
+  choiceInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter') addChoice();
+  });
+
+  function setSpinningState(isSpinning){
+    spinning = isSpinning;
+    spinBtn.disabled = isSpinning;
+    hubBtn.style.pointerEvents = isSpinning ? 'none' : 'auto';
+    hubBtn.style.opacity = isSpinning ? '0.7' : '1';
+    terminalStatus.textContent = isSpinning ? "ROTATION EN COURS..." : "EN ATTENTE";
+  }
+
+  function spin(){
+    if(spinning) return;
+    const n = choices.length;
+    if(n < 2){
+      resultText.innerHTML = `AJOUTE AU MOINS 2 CHOIX <span class="caret"></span>`;
+      terminalStatus.textContent = "ERREUR";
+      return;
+    }
+
+    setSpinningState(true);
+    resultText.innerHTML = `CALCUL<span class="caret"></span>`;
+
+    const winnerIndex = Math.floor(Math.random() * n);
+    const seg = 360 / n;
+    const margin = seg * 0.32;
+    const offset = (Math.random() * 2 - 1) * margin;
+    const targetCenter = (winnerIndex * seg + seg / 2 + offset + 360) % 360;
+
+    const extraSpins = 6 + Math.floor(Math.random() * 3);
+    const finalMod = (360 - targetCenter) % 360;
+    const normalizedCurrent = currentRotation % 360;
+    const deltaToTarget = (finalMod - normalizedCurrent + 360) % 360;
+    const newRotation = currentRotation + 360 * extraSpins + deltaToTarget;
+
+    currentRotation = newRotation;
+    wheelSvg.style.transform = `rotate(${currentRotation}deg)`;
+
+    const onDone = () => {
+      wheelSvg.removeEventListener('transitionend', onDone);
+      const winner = choices[winnerIndex];
+      resultText.innerHTML = `${escapeHtml(winner)} <span class="caret"></span>`;
+      terminalStatus.textContent = "TERMINÉ";
+      addLog(winner);
+      setSpinningState(false);
+    };
+    wheelSvg.addEventListener('transitionend', onDone);
+  }
+
+  function addLog(winner){
+    const line = document.createElement('div');
+    const time = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    line.innerHTML = `<span>[${time}]</span> RÉSULTAT → ${escapeHtml(winner)}`;
+    logList.prepend(line);
+    while(logList.children.length > 8){
+      logList.removeChild(logList.lastChild);
+    }
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  spinBtn.addEventListener('click', spin);
+  hubBtn.addEventListener('click', spin);
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if(!confirm("Effacer tous les choix sauvegardés et revenir à la liste par défaut ?")) return;
+    choices = defaultChoices.slice();
+    saveChoices();
+    renderChoiceList();
+    buildWheel();
+  });
+
+  renderChoiceList();
+  buildWheel();
+})();
+</script>
+
+</body>
+</html>
